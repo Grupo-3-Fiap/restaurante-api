@@ -1,0 +1,22 @@
+# Controle de versão e metadados locais
+.git/
+.gitignore
+.idea/
+.vscode/
+*.iml
+
+# Artefatos de build locais
+target/
+build/
+
+# Variáveis de ambiente e segredos locais
+.env
+.env.*
+
+# Documentação, coleções e ferramentas locais
+docs/
+postman/
+.agents/
+openspec/
+skills-lock.json
+*.md
