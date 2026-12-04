@@ -1,0 +1,40 @@
+package br.com.fiap.restaurante_api.controller;
+
+import br.com.fiap.restaurante_api.dto.UsuarioRequestDTO;
+import br.com.fiap.restaurante_api.dto.UsuarioResponseDTO;
+import br.com.fiap.restaurante_api.service.UsuarioService;
+import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import java.net.URI;
+
+@RestController
+@RequestMapping("/api/v1/users")
+public class UsuarioController {
+    private static final Logger logger = LoggerFactory.getLogger(UsuarioController.class);
+    private final UsuarioService usuarioService;
+
+    public UsuarioController(UsuarioService usuarioService) {
+        this.usuarioService = usuarioService;
+    }
+
+    @PostMapping
+    public ResponseEntity<UsuarioResponseDTO> cadastrar(
+            @Valid @RequestBody
+            UsuarioRequestDTO usuarioRequestDTO
+    ) {
+        logger.info("POST /api/v1/users");
+        UsuarioResponseDTO response = usuarioService.cadastrar(usuarioRequestDTO);
+        URI location = UriComponentsBuilder.fromPath("/api/v1/users/{id}")
+                .buildAndExpand(response.id())
+                .toUri();
+        return ResponseEntity.created(location).body(response);
+    }
+}
