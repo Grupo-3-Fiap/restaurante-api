@@ -2,6 +2,7 @@ package br.com.fiap.restaurante_api.exception.handler;
 
 import br.com.fiap.restaurante_api.exception.EmailJaCadastradoException;
 import br.com.fiap.restaurante_api.exception.LoginJaCadastradoException;
+import br.com.fiap.restaurante_api.exception.UsuarioNaoEncontradoException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -39,6 +40,21 @@ public class GlobalExceptionHandler {
                 "https://api.restaurante.com/erros/login-ja-cadastrado",
                 request
         );
+    }
+
+    @ExceptionHandler(UsuarioNaoEncontradoException.class)
+    public ResponseEntity<ProblemDetail> handleUsuarioNaoEncontrado(
+            UsuarioNaoEncontradoException exception,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.NOT_FOUND,
+                exception.getMessage()
+        );
+        problem.setType(URI.create("https://api.restaurante.com/erros/usuario-nao-encontrado"));
+        problem.setTitle("Usuário não encontrado");
+        problem.setInstance(URI.create(request.getRequestURI()));
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
