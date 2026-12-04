@@ -30,7 +30,7 @@ public class UsuarioController {
             @Valid @RequestBody
             UsuarioRequestDTO usuarioRequestDTO
     ) {
-        logger.info("POST -> usuarios");
+        logger.info("POST /api/v1/users");
         UsuarioResponseDTO response = usuarioService.cadastrar(usuarioRequestDTO);
         URI location = UriComponentsBuilder.fromPath("/api/v1/users/{id}")
                 .buildAndExpand(response.id())
