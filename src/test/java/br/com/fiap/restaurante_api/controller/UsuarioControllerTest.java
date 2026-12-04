@@ -5,9 +5,11 @@ import br.com.fiap.restaurante_api.dto.EnderecoDTO;
 import br.com.fiap.restaurante_api.dto.UsuarioRequestDTO;
 import br.com.fiap.restaurante_api.dto.UsuarioResponseDTO;
 import br.com.fiap.restaurante_api.exception.EmailJaCadastradoException;
+import br.com.fiap.restaurante_api.exception.UsuarioNaoEncontradoException;
 import br.com.fiap.restaurante_api.exception.handler.GlobalExceptionHandler;
 import br.com.fiap.restaurante_api.service.UsuarioService;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -19,8 +21,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -95,6 +101,89 @@ class UsuarioControllerTest {
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.detail").value("E-mail já cadastrado"))
                 .andExpect(jsonPath("$.instance").value("/api/v1/users"));
+    }
+
+    @Test
+    void buscarPorNomeRetorna200ComListaSemSenhaECepFormatado() throws Exception {
+        when(usuarioService.buscarPorNome("mar")).thenReturn(List.of(response()));
+
+        mockMvc.perform(get("/api/v1/users").param("nome", "mar"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].nome").value("Maria Silva"))
+                .andExpect(jsonPath("$[0].endereco.cep").value("01310-100"))
+                .andExpect(jsonPath("$[0].senha").doesNotExist())
+                .andExpect(jsonPath("$[0].senha_hash").doesNotExist());
+    }
+
+    @Test
+    void buscarSemParametroRetornaListaCompleta() throws Exception {
+        when(usuarioService.buscarPorNome(null)).thenReturn(List.of(response()));
+
+        mockMvc.perform(get("/api/v1/users"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+
+        verify(usuarioService).buscarPorNome(null);
+    }
+
+    @Test
+    void buscarSemCorrespondenciasRetornaListaVazia() throws Exception {
+        when(usuarioService.buscarPorNome("zzz")).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/users").param("nome", "zzz"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void buscarPorIdRetorna200ComUsuario() throws Exception {
+        when(usuarioService.buscarPorId(42L)).thenReturn(response());
+
+        mockMvc.perform(get("/api/v1/users/42"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(42))
+                .andExpect(jsonPath("$.endereco.cep").value("01310-100"))
+                .andExpect(jsonPath("$.senha").doesNotExist());
+    }
+
+    @Test
+    void buscarPorIdInexistenteRetorna404ComProblemDetailCompleto() throws Exception {
+        when(usuarioService.buscarPorId(404L)).thenThrow(new UsuarioNaoEncontradoException());
+
+        mockMvc.perform(get("/api/v1/users/404"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.type")
+                        .value("https://api.restaurante.com/erros/usuario-nao-encontrado"))
+                .andExpect(jsonPath("$.title").value("Usuário não encontrado"))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.detail").value("Usuário não encontrado"))
+                .andExpect(jsonPath("$.instance").value("/api/v1/users/404"));
+    }
+
+    @Test
+    void excluirRetorna204SemCorpo() throws Exception {
+        doNothing().when(usuarioService).excluir(42L);
+
+        mockMvc.perform(delete("/api/v1/users/42"))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        verify(usuarioService).excluir(42L);
+    }
+
+    @Test
+    void excluirInexistenteRetorna404ComProblemDetailCompleto() throws Exception {
+        org.mockito.Mockito.doThrow(new UsuarioNaoEncontradoException())
+                .when(usuarioService).excluir(404L);
+
+        mockMvc.perform(delete("/api/v1/users/404"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.type")
+                        .value("https://api.restaurante.com/erros/usuario-nao-encontrado"))
+                .andExpect(jsonPath("$.title").value("Usuário não encontrado"))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.detail").value("Usuário não encontrado"))
+                .andExpect(jsonPath("$.instance").value("/api/v1/users/404"));
     }
 
     private UsuarioResponseDTO response() {
