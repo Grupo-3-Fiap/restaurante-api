@@ -12,6 +12,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Locale;
+
 @Service
 public class UsuarioService {
 
@@ -25,10 +27,12 @@ public class UsuarioService {
 
     @Transactional
     public UsuarioResponseDTO cadastrar(UsuarioRequestDTO dto) {
-        if (usuarioRepository.existsByEmail(dto.email())) {
+        String emailNormalizado = dto.email().trim().toLowerCase(Locale.ROOT);
+        String loginNormalizado = dto.login().trim();
+        if (usuarioRepository.existsByEmail(emailNormalizado)) {
             throw new EmailJaCadastradoException("E-mail já cadastrado");
         }
-        if (usuarioRepository.existsByLogin(dto.login())) {
+        if (usuarioRepository.existsByLogin(loginNormalizado)) {
             throw new LoginJaCadastradoException("Login já cadastrado");
         }
 
@@ -42,8 +46,8 @@ public class UsuarioService {
 
         Usuario usuario = Usuario.builder()
                 .nome(dto.nome())
-                .email(dto.email())
-                .login(dto.login())
+                .email(emailNormalizado)
+                .login(loginNormalizado)
                 .senha(passwordEncoder.encode(dto.senha()))
                 .tipo(dto.tipo())
                 .endereco(endereco)
@@ -62,9 +66,16 @@ public class UsuarioService {
                         enderecoSalvo.getRua(),
                         enderecoSalvo.getNumero(),
                         enderecoSalvo.getCidade(),
-                        enderecoSalvo.getCep()
+                        formatarCep(enderecoSalvo.getCep())
                 ),
                 salvo.getDataUltimaAlteracao()
         );
+    }
+
+    private String formatarCep(String cep) {
+        if (cep != null && cep.matches("\\d{8}")) {
+            return cep.substring(0, 5) + "-" + cep.substring(5);
+        }
+        return cep;
     }
 }
