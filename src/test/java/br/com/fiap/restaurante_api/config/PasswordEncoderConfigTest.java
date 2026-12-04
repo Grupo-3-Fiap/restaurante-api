@@ -14,6 +14,7 @@ class PasswordEncoderConfigTest {
         String hash = encoder.encode("Senha@123");
 
         assertThat(hash).isNotEqualTo("Senha@123");
+        assertThat(hash).startsWith("$2a$");
         assertThat(encoder.matches("Senha@123", hash)).isTrue();
     }
 }
