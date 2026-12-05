@@ -1,0 +1,13 @@
+{
+  "id": "8f1a3b6c-3f4e-4305-bf06-c3abe79c038f",
+  "name": "Local",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "default",
+      "enabled": true
+    }
+  ],
+  "_postman_variable_scope": "environment"
+}
