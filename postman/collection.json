@@ -1,0 +1,452 @@
+{
+  "info": {
+    "_postman_id": "b7a4bc73-2056-477a-b446-4172fea4f1bf",
+    "name": "Tech Challenge Fase 1 - Grupo 3",
+    "description": "Coleção de testes da Restaurante API (Tech Challenge Fase 1 - FIAP, Grupo 3).\n\nComo usar: importe esta coleção e o arquivo environment.json, selecione o environment 'Local' e rode a coleção inteira pelo Collection Runner, na ordem. A coleção pode ser executada várias vezes seguidas: os dados de cadastro são gerados com um sufixo único a cada execução.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Usuários",
+      "description": "Cadastro, busca e demais operações de usuário.",
+      "item": [
+        {
+          "name": "Cadastrar Cliente (válido)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "description": "Cadastro válido de um usuário do tipo CLIENTE. Esperado: 201 Created, header Location e corpo sem senha.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Maria Silva {{sufixo}}\",\n  \"email\": \"maria.{{sufixo}}@email.com\",\n  \"login\": \"maria.{{sufixo}}\",\n  \"senha\": \"Senha@123\",\n  \"tipo\": \"CLIENTE\",\n  \"endereco\": {\n    \"rua\": \"Av. Paulista\",\n    \"numero\": \"1000\",\n    \"cidade\": \"São Paulo\",\n    \"cep\": \"01310-100\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Gera dados únicos a cada execução para a coleção poder rodar várias vezes seguidas",
+                  "const sufixo = Date.now().toString();",
+                  "pm.collectionVariables.set(\"sufixo\", sufixo);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201 - usuário Cliente criado\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Resposta não expõe senha nem hash\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.not.have.property(\"senha\");",
+                  "    pm.expect(json).to.not.have.property(\"senhaHash\");",
+                  "});",
+                  "pm.test(\"Resposta traz id e dataUltimaAlteracao\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.id).to.be.a(\"number\");",
+                  "    pm.expect(json.dataUltimaAlteracao).to.be.a(\"string\");",
+                  "});",
+                  "pm.test(\"Header Location aponta para /api/v1/users/{id}\", function () {",
+                  "    pm.response.to.have.header(\"Location\");",
+                  "    pm.expect(pm.response.headers.get(\"Location\")).to.include(\"/api/v1/users/\" + pm.response.json().id);",
+                  "});",
+                  "",
+                  "pm.test(\"Tipo retornado é CLIENTE\", function () {",
+                  "    pm.expect(pm.response.json().tipo).to.eql(\"CLIENTE\");",
+                  "});",
+                  "// Guarda dados para as próximas requisições (e para os cenários da S4: atualizar, trocar senha, excluir)",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set(\"userId\", json.id);",
+                  "pm.collectionVariables.set(\"emailCriado\", json.email);",
+                  "pm.collectionVariables.set(\"loginCriado\", json.login);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cadastrar Dono de restaurante (válido)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "description": "Cadastro válido de um usuário do tipo DONO_RESTAURANTE (CEP enviado sem hífen). Esperado: 201 Created.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"João Dono {{sufixo}}\",\n  \"email\": \"joao.{{sufixo}}@restaurante.com\",\n  \"login\": \"joao.{{sufixo}}\",\n  \"senha\": \"Senha@123\",\n  \"tipo\": \"DONO_RESTAURANTE\",\n  \"endereco\": {\n    \"rua\": \"Rua Augusta\",\n    \"numero\": \"500\",\n    \"cidade\": \"São Paulo\",\n    \"cep\": \"01305000\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201 - usuário Dono de restaurante criado\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Resposta não expõe senha nem hash\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.not.have.property(\"senha\");",
+                  "    pm.expect(json).to.not.have.property(\"senhaHash\");",
+                  "});",
+                  "pm.test(\"Resposta traz id e dataUltimaAlteracao\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.id).to.be.a(\"number\");",
+                  "    pm.expect(json.dataUltimaAlteracao).to.be.a(\"string\");",
+                  "});",
+                  "pm.test(\"Header Location aponta para /api/v1/users/{id}\", function () {",
+                  "    pm.response.to.have.header(\"Location\");",
+                  "    pm.expect(pm.response.headers.get(\"Location\")).to.include(\"/api/v1/users/\" + pm.response.json().id);",
+                  "});",
+                  "",
+                  "pm.test(\"Tipo retornado é DONO_RESTAURANTE\", function () {",
+                  "    pm.expect(pm.response.json().tipo).to.eql(\"DONO_RESTAURANTE\");",
+                  "});",
+                  "pm.test(\"CEP enviado sem hífen volta formatado 00000-000\", function () {",
+                  "    pm.expect(pm.response.json().endereco.cep).to.eql(\"01305-000\");",
+                  "});",
+                  "pm.collectionVariables.set(\"donoId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cadastrar com e-mail duplicado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "description": "Usa o e-mail criado em 'Cadastrar Cliente (válido)' com outro login. Esperado: 409 em ProblemDetail.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Maria Duplicada\",\n  \"email\": \"{{emailCriado}}\",\n  \"login\": \"outro.{{sufixo}}\",\n  \"senha\": \"Senha@123\",\n  \"tipo\": \"CLIENTE\",\n  \"endereco\": {\n    \"rua\": \"Av. Paulista\",\n    \"numero\": \"1000\",\n    \"cidade\": \"São Paulo\",\n    \"cep\": \"01310-100\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409 - e-mail já cadastrado\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "pm.test(\"Corpo no formato ProblemDetail (type, title, status, detail, instance)\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property(\"type\");",
+                  "    pm.expect(json).to.have.property(\"title\");",
+                  "    pm.expect(json).to.have.property(\"status\");",
+                  "    pm.expect(json).to.have.property(\"detail\");",
+                  "    pm.expect(json).to.have.property(\"instance\");",
+                  "});",
+                  "",
+                  "pm.test(\"title indica e-mail já cadastrado\", function () {",
+                  "    pm.expect(pm.response.json().title).to.eql(\"E-mail já cadastrado\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cadastrar com login duplicado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "description": "Usa o login criado em 'Cadastrar Cliente (válido)' com outro e-mail. Esperado: 409 em ProblemDetail.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Login Duplicado\",\n  \"email\": \"novo.{{sufixo}}@email.com\",\n  \"login\": \"{{loginCriado}}\",\n  \"senha\": \"Senha@123\",\n  \"tipo\": \"CLIENTE\",\n  \"endereco\": {\n    \"rua\": \"Av. Paulista\",\n    \"numero\": \"1000\",\n    \"cidade\": \"São Paulo\",\n    \"cep\": \"01310-100\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409 - login já cadastrado\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "pm.test(\"Corpo no formato ProblemDetail (type, title, status, detail, instance)\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property(\"type\");",
+                  "    pm.expect(json).to.have.property(\"title\");",
+                  "    pm.expect(json).to.have.property(\"status\");",
+                  "    pm.expect(json).to.have.property(\"detail\");",
+                  "    pm.expect(json).to.have.property(\"instance\");",
+                  "});",
+                  "",
+                  "pm.test(\"title indica login já cadastrado\", function () {",
+                  "    pm.expect(pm.response.json().title).to.eql(\"Login já cadastrado\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cadastrar sem campos obrigatórios",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "description": "Nome vazio, e-mail inválido, senha curta e sem login, tipo e endereço. Esperado: 400.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"\",\n  \"email\": \"email-invalido\",\n  \"senha\": \"123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400 - dados inválidos\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Erro retornado em ProblemDetail (status 400)\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar por nome",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users?nome=MARIA silva",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "nome",
+                  "value": "MARIA silva"
+                }
+              ]
+            },
+            "description": "Busca parcial por nome. Esperado: 200 com lista contendo o Cliente criado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200 - busca por nome\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Retorna uma lista\", function () {",
+                  "    pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "});",
+                  "pm.test(\"Encontra o Cliente criado (busca parcial, sem diferenciar maiúsculas)\", function () {",
+                  "    const ids = pm.response.json().map(u => u.id);",
+                  "    pm.expect(ids).to.include(Number(pm.collectionVariables.get(\"userId\")));",
+                  "});",
+                  "pm.test(\"Nenhum item da lista expõe senha\", function () {",
+                  "    pm.response.json().forEach(u => pm.expect(u).to.not.have.property(\"senha\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar por nome sem resultado",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users?nome=zzznaoexistezzz",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "nome",
+                  "value": "zzznaoexistezzz"
+                }
+              ]
+            },
+            "description": "Nome que não existe. Esperado: 200 com [] (não é 404)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200 com lista vazia\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json()).to.be.an(\"array\").that.is.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Senha",
+      "description": "Troca de senha (PATCH /api/v1/users/{id}/password). Cenários adicionados na Sprint 4.",
+      "item": []
+    },
+    {
+      "name": "Login",
+      "description": "Validação de login (POST /api/v1/auth/login). Cenários adicionados na Sprint 4.",
+      "item": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "sufixo",
+      "value": ""
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "donoId",
+      "value": ""
+    },
+    {
+      "key": "emailCriado",
+      "value": ""
+    },
+    {
+      "key": "loginCriado",
+      "value": ""
+    }
+  ]
+}
