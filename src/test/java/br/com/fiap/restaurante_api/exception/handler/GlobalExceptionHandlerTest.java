@@ -2,6 +2,7 @@ package br.com.fiap.restaurante_api.exception.handler;
 
 import br.com.fiap.restaurante_api.exception.EmailJaCadastradoException;
 import br.com.fiap.restaurante_api.exception.LoginJaCadastradoException;
+import br.com.fiap.restaurante_api.exception.UsuarioNaoEncontradoException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.sql.SQLException;
 import org.hibernate.exception.ConstraintViolationException;
@@ -47,6 +48,24 @@ class GlobalExceptionHandlerTest {
         assertThat(problem.getTitle()).isEqualTo("Login já cadastrado");
         assertThat(problem.getType().toString())
                 .isEqualTo("https://api.restaurante.com/erros/login-ja-cadastrado");
+        assertThat(problem.getInstance().toString()).isEqualTo("/api/v1/users");
+    }
+
+    @Test
+    void mapeiaUsuarioNaoEncontradoParaProblemDetail404() {
+        var response = handler.handleUsuarioNaoEncontrado(
+                new UsuarioNaoEncontradoException(),
+                request()
+        );
+        ProblemDetail problem = response.getBody();
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(problem).isNotNull();
+        assertThat(problem.getType().toString())
+                .isEqualTo("https://api.restaurante.com/erros/usuario-nao-encontrado");
+        assertThat(problem.getTitle()).isEqualTo("Usuário não encontrado");
+        assertThat(problem.getStatus()).isEqualTo(HttpStatus.NOT_FOUND.value());
+        assertThat(problem.getDetail()).isEqualTo("Usuário não encontrado");
         assertThat(problem.getInstance().toString()).isEqualTo("/api/v1/users");
     }
 

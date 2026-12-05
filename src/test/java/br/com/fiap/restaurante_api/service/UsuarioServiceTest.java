@@ -7,8 +7,11 @@ import br.com.fiap.restaurante_api.dto.UsuarioRequestDTO;
 import br.com.fiap.restaurante_api.dto.UsuarioResponseDTO;
 import br.com.fiap.restaurante_api.exception.EmailJaCadastradoException;
 import br.com.fiap.restaurante_api.exception.LoginJaCadastradoException;
+import br.com.fiap.restaurante_api.exception.UsuarioNaoEncontradoException;
 import br.com.fiap.restaurante_api.repository.UsuarioRepository;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -21,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -125,6 +129,94 @@ class UsuarioServiceTest {
     }
 
     @Test
+    void buscarPorNomeNuloRetornaTodosComDadosPublicos() {
+        when(usuarioRepository.findAll()).thenReturn(List.of(usuarioPersistido(10L, "01310100")));
+
+        var respostas = usuarioService.buscarPorNome(null);
+
+        assertThat(respostas).hasSize(1);
+        assertThat(respostas.getFirst().endereco().cep()).isEqualTo("01310-100");
+        assertThat(respostas.getFirst().getClass().getRecordComponents())
+                .extracting("name")
+                .doesNotContain("senha");
+        verify(usuarioRepository).findAll();
+        verifyNoMoreInteractions(usuarioRepository);
+    }
+
+    @Test
+    void buscarPorNomeEmBrancoRetornaTodos() {
+        when(usuarioRepository.findAll()).thenReturn(List.of());
+
+        assertThat(usuarioService.buscarPorNome("  ")).isEmpty();
+
+        verify(usuarioRepository).findAll();
+        verifyNoMoreInteractions(usuarioRepository);
+    }
+
+    @Test
+    void buscarPorNomeParcialAplicaTrimEIgnoraCaseNoRepositorio() {
+        when(usuarioRepository.findByNomeContainingIgnoreCase("Mar"))
+                .thenReturn(List.of(usuarioPersistido(10L, "01310100")));
+
+        var respostas = usuarioService.buscarPorNome("  Mar  ");
+
+        assertThat(respostas).hasSize(1);
+        assertThat(respostas.getFirst().endereco().cep()).isEqualTo("01310-100");
+        verify(usuarioRepository).findByNomeContainingIgnoreCase("Mar");
+        verifyNoMoreInteractions(usuarioRepository);
+    }
+
+    @Test
+    void buscarPorNomeSemCorrespondenciasRetornaListaVazia() {
+        when(usuarioRepository.findByNomeContainingIgnoreCase("zzz")).thenReturn(List.of());
+
+        assertThat(usuarioService.buscarPorNome("zzz")).isEmpty();
+    }
+
+    @Test
+    void buscarPorIdRetornaDtoSeguroComCepFormatado() {
+        when(usuarioRepository.findById(10L))
+                .thenReturn(Optional.of(usuarioPersistido(10L, "01310100")));
+
+        var resposta = usuarioService.buscarPorId(10L);
+
+        assertThat(resposta.id()).isEqualTo(10L);
+        assertThat(resposta.endereco().cep()).isEqualTo("01310-100");
+        assertThat(resposta.getClass().getRecordComponents())
+                .extracting("name")
+                .doesNotContain("senha");
+    }
+
+    @Test
+    void buscarPorIdInexistenteLancaUsuarioNaoEncontrado() {
+        when(usuarioRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> usuarioService.buscarPorId(99L))
+                .isInstanceOf(UsuarioNaoEncontradoException.class)
+                .hasMessage("Usuário não encontrado");
+    }
+
+    @Test
+    void excluirRemoveUsuarioEncontrado() {
+        Usuario usuario = usuarioPersistido(10L, "01310100");
+        when(usuarioRepository.findById(10L)).thenReturn(Optional.of(usuario));
+
+        usuarioService.excluir(10L);
+
+        verify(usuarioRepository).delete(usuario);
+    }
+
+    @Test
+    void excluirInexistenteLancaExcecaoSemChamarDelete() {
+        when(usuarioRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> usuarioService.excluir(99L))
+                .isInstanceOf(UsuarioNaoEncontradoException.class);
+
+        verify(usuarioRepository, never()).delete(any(Usuario.class));
+    }
+
+    @Test
     void devolveCepNuloSemFalhar() {
         var resposta = cadastrarComCepPersistido(null);
 
@@ -158,6 +250,24 @@ class UsuarioServiceTest {
         });
 
         return usuarioService.cadastrar(request("01310100"));
+    }
+
+    private Usuario usuarioPersistido(Long id, String cep) {
+        return Usuario.builder()
+                .id(id)
+                .nome("Maria Silva")
+                .email("maria@email.com")
+                .login("maria.silva")
+                .senha("hash-que-nao-deve-ser-exposto")
+                .tipo(TipoUsuario.CLIENTE)
+                .endereco(br.com.fiap.restaurante_api.domain.Endereco.builder()
+                        .rua("Av. Paulista")
+                        .numero("1000")
+                        .cidade("São Paulo")
+                        .cep(cep)
+                        .build())
+                .dataUltimaAlteracao(LocalDateTime.of(2026, 12, 4, 10, 0))
+                .build();
     }
 
     private UsuarioRequestDTO request(String cep) {
