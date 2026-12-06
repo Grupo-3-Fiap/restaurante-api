@@ -24,7 +24,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/users")
-public class UsuarioController {
+public class UsuarioController implements UsuarioApiDoc {
     private static final Logger logger = LoggerFactory.getLogger(UsuarioController.class);
     private final UsuarioService usuarioService;
 
@@ -32,6 +32,7 @@ public class UsuarioController {
         this.usuarioService = usuarioService;
     }
 
+    @Override
     @GetMapping
     public ResponseEntity<List<UsuarioResponseDTO>> buscarPorNome(
             @RequestParam(required = false) String nome
@@ -40,12 +41,14 @@ public class UsuarioController {
         return ResponseEntity.ok(usuarioService.buscarPorNome(nome));
     }
 
+    @Override
     @GetMapping("/{id}")
     public ResponseEntity<UsuarioResponseDTO> buscarPorId(@PathVariable Long id) {
         logger.info("GET /api/v1/users/{}", id);
         return ResponseEntity.ok(usuarioService.buscarPorId(id));
     }
 
+    @Override
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> excluir(@PathVariable Long id) {
         logger.info("DELETE /api/v1/users/{}", id);
@@ -53,6 +56,7 @@ public class UsuarioController {
         return ResponseEntity.noContent().build();
     }
 
+    @Override
     @PutMapping("/{id}")
     public ResponseEntity<UsuarioResponseDTO> atualizar(
             @PathVariable Long id,
@@ -62,6 +66,7 @@ public class UsuarioController {
         return ResponseEntity.ok(usuarioService.atualizar(id, dto));
     }
 
+    @Override
     @PostMapping
     public ResponseEntity<UsuarioResponseDTO> cadastrar(
             @Valid @RequestBody
