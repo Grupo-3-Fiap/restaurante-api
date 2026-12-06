@@ -3,6 +3,7 @@ package br.com.fiap.restaurante_api.service;
 import br.com.fiap.restaurante_api.domain.Endereco;
 import br.com.fiap.restaurante_api.domain.Usuario;
 import br.com.fiap.restaurante_api.dto.EnderecoDTO;
+import br.com.fiap.restaurante_api.dto.UsuarioAtualizacaoDTO;
 import br.com.fiap.restaurante_api.dto.UsuarioRequestDTO;
 import br.com.fiap.restaurante_api.dto.UsuarioResponseDTO;
 import br.com.fiap.restaurante_api.exception.EmailJaCadastradoException;
@@ -57,6 +58,34 @@ public class UsuarioService {
 
         Usuario salvo = usuarioRepository.saveAndFlush(usuario);
         return toResponseDTO(salvo);
+    }
+
+    @Transactional
+    public UsuarioResponseDTO atualizar(Long id, UsuarioAtualizacaoDTO dto) {
+        Usuario usuario = buscarEntidadePorId(id);
+        String emailNormalizado = dto.email().trim().toLowerCase(Locale.ROOT);
+        String loginNormalizado = dto.login().trim();
+
+        if (usuarioRepository.existsByEmailAndIdNot(emailNormalizado, id)) {
+            throw new EmailJaCadastradoException("E-mail já cadastrado");
+        }
+        if (usuarioRepository.existsByLoginAndIdNot(loginNormalizado, id)) {
+            throw new LoginJaCadastradoException("Login já cadastrado");
+        }
+
+        EnderecoDTO enderecoDTO = dto.endereco();
+        usuario.setNome(dto.nome());
+        usuario.setEmail(emailNormalizado);
+        usuario.setLogin(loginNormalizado);
+        usuario.setTipo(dto.tipo());
+        usuario.setEndereco(Endereco.builder()
+                .rua(enderecoDTO.rua())
+                .numero(enderecoDTO.numero())
+                .cidade(enderecoDTO.cidade())
+                .cep(enderecoDTO.cep().replace("-", ""))
+                .build());
+
+        return toResponseDTO(usuarioRepository.saveAndFlush(usuario));
     }
 
     @Transactional(readOnly = true)
