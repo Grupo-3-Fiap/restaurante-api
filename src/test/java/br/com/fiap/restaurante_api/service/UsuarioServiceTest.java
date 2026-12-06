@@ -3,6 +3,7 @@ package br.com.fiap.restaurante_api.service;
 import br.com.fiap.restaurante_api.domain.Usuario;
 import br.com.fiap.restaurante_api.domain.TipoUsuario;
 import br.com.fiap.restaurante_api.dto.EnderecoDTO;
+import br.com.fiap.restaurante_api.dto.UsuarioAtualizacaoDTO;
 import br.com.fiap.restaurante_api.dto.UsuarioRequestDTO;
 import br.com.fiap.restaurante_api.dto.UsuarioResponseDTO;
 import br.com.fiap.restaurante_api.exception.EmailJaCadastradoException;
@@ -217,6 +218,111 @@ class UsuarioServiceTest {
     }
 
     @Test
+    void atualizarModificaDadosSemAlterarSenhaEFormataCep() {
+        Usuario existente = usuarioPersistido(10L, "01310100");
+        existente.setSenha("$2a$hash-original");
+        when(usuarioRepository.findById(10L)).thenReturn(Optional.of(existente));
+        when(usuarioRepository.existsByEmailAndIdNot("novo@email.com", 10L)).thenReturn(false);
+        when(usuarioRepository.existsByLoginAndIdNot("Novo.Login", 10L)).thenReturn(false);
+        when(usuarioRepository.saveAndFlush(existente)).thenAnswer(invocation -> {
+            existente.setDataUltimaAlteracao(LocalDateTime.of(2026, 12, 4, 10, 30));
+            return existente;
+        });
+
+        var resposta = usuarioService.atualizar(10L, atualizacao(
+                "Novo Nome",
+                " Novo@Email.com ",
+                "  Novo.Login  ",
+                TipoUsuario.DONO_RESTAURANTE,
+                new EnderecoDTO("Rua Nova", "25", "Campinas", "13000-000")
+        ));
+
+        assertThat(existente.getNome()).isEqualTo("Novo Nome");
+        assertThat(existente.getEmail()).isEqualTo("novo@email.com");
+        assertThat(existente.getLogin()).isEqualTo("Novo.Login");
+        assertThat(existente.getTipo()).isEqualTo(TipoUsuario.DONO_RESTAURANTE);
+        assertThat(existente.getEndereco().getCep()).isEqualTo("13000000");
+        assertThat(existente.getSenha()).isEqualTo("$2a$hash-original");
+        assertThat(resposta.endereco().cep()).isEqualTo("13000-000");
+        assertThat(resposta.dataUltimaAlteracao())
+                .isEqualTo(LocalDateTime.of(2026, 12, 4, 10, 30));
+        verify(usuarioRepository).existsByEmailAndIdNot("novo@email.com", 10L);
+        verify(usuarioRepository).existsByLoginAndIdNot("Novo.Login", 10L);
+        verify(usuarioRepository).saveAndFlush(existente);
+    }
+
+    @Test
+    void atualizarComProprioEmailELoginNaoGeraConflito() {
+        Usuario existente = usuarioPersistido(10L, "01310100");
+        when(usuarioRepository.findById(10L)).thenReturn(Optional.of(existente));
+        when(usuarioRepository.existsByEmailAndIdNot("maria@email.com", 10L)).thenReturn(false);
+        when(usuarioRepository.existsByLoginAndIdNot("maria.silva", 10L)).thenReturn(false);
+        when(usuarioRepository.saveAndFlush(existente)).thenReturn(existente);
+
+        usuarioService.atualizar(10L, atualizacao(
+                existente.getNome(),
+                existente.getEmail(),
+                existente.getLogin(),
+                existente.getTipo(),
+                new EnderecoDTO("Av. Paulista", "1000", "São Paulo", "01310100")
+        ));
+
+        verify(usuarioRepository).saveAndFlush(existente);
+    }
+
+    @Test
+    void atualizarComEmailDeOutroUsuarioLancaConflito() {
+        when(usuarioRepository.findById(10L)).thenReturn(Optional.of(usuarioPersistido(10L, "01310100")));
+        when(usuarioRepository.existsByEmailAndIdNot("outro@email.com", 10L)).thenReturn(true);
+
+        assertThatThrownBy(() -> usuarioService.atualizar(10L, atualizacao(
+                "Maria Silva",
+                "outro@email.com",
+                "maria.silva",
+                TipoUsuario.CLIENTE,
+                new EnderecoDTO("Rua", "1", "Cidade", "01310100")
+        ))).isInstanceOf(EmailJaCadastradoException.class)
+                .hasMessage("E-mail já cadastrado");
+
+        verify(usuarioRepository, never()).saveAndFlush(any(Usuario.class));
+    }
+
+    @Test
+    void atualizarComLoginDeOutroUsuarioLancaConflito() {
+        when(usuarioRepository.findById(10L)).thenReturn(Optional.of(usuarioPersistido(10L, "01310100")));
+        when(usuarioRepository.existsByEmailAndIdNot("maria@email.com", 10L)).thenReturn(false);
+        when(usuarioRepository.existsByLoginAndIdNot("outro.login", 10L)).thenReturn(true);
+
+        assertThatThrownBy(() -> usuarioService.atualizar(10L, atualizacao(
+                "Maria Silva",
+                "maria@email.com",
+                "outro.login",
+                TipoUsuario.CLIENTE,
+                new EnderecoDTO("Rua", "1", "Cidade", "01310100")
+        ))).isInstanceOf(LoginJaCadastradoException.class)
+                .hasMessage("Login já cadastrado");
+
+        verify(usuarioRepository, never()).saveAndFlush(any(Usuario.class));
+    }
+
+    @Test
+    void atualizarUsuarioInexistenteLancaUsuarioNaoEncontrado() {
+        when(usuarioRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> usuarioService.atualizar(999L, atualizacao(
+                "Maria Silva",
+                "maria@email.com",
+                "maria.silva",
+                TipoUsuario.CLIENTE,
+                new EnderecoDTO("Rua", "1", "Cidade", "01310100")
+        ))).isInstanceOf(UsuarioNaoEncontradoException.class);
+
+        verify(usuarioRepository, never()).existsByEmailAndIdNot(any(), any());
+        verify(usuarioRepository, never()).existsByLoginAndIdNot(any(), any());
+        verify(usuarioRepository, never()).saveAndFlush(any(Usuario.class));
+    }
+
+    @Test
     void devolveCepNuloSemFalhar() {
         var resposta = cadastrarComCepPersistido(null);
 
@@ -287,5 +393,15 @@ class UsuarioServiceTest {
                 TipoUsuario.CLIENTE,
                 new EnderecoDTO("Av. Paulista", "1000", "São Paulo", cep)
         );
+    }
+
+    private UsuarioAtualizacaoDTO atualizacao(
+            String nome,
+            String email,
+            String login,
+            TipoUsuario tipo,
+            EnderecoDTO endereco
+    ) {
+        return new UsuarioAtualizacaoDTO(nome, email, login, tipo, endereco);
     }
 }
