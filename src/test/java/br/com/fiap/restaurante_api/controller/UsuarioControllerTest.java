@@ -3,8 +3,10 @@ package br.com.fiap.restaurante_api.controller;
 import br.com.fiap.restaurante_api.domain.TipoUsuario;
 import br.com.fiap.restaurante_api.dto.EnderecoDTO;
 import br.com.fiap.restaurante_api.dto.UsuarioRequestDTO;
+import br.com.fiap.restaurante_api.dto.UsuarioAtualizacaoDTO;
 import br.com.fiap.restaurante_api.dto.UsuarioResponseDTO;
 import br.com.fiap.restaurante_api.exception.EmailJaCadastradoException;
+import br.com.fiap.restaurante_api.exception.LoginJaCadastradoException;
 import br.com.fiap.restaurante_api.exception.UsuarioNaoEncontradoException;
 import br.com.fiap.restaurante_api.exception.handler.GlobalExceptionHandler;
 import br.com.fiap.restaurante_api.service.UsuarioService;
@@ -22,10 +24,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -186,6 +190,114 @@ class UsuarioControllerTest {
                 .andExpect(jsonPath("$.instance").value("/api/v1/users/404"));
     }
 
+    @Test
+    void atualizarRetorna200ComDadosAtualizadosSemSenha() throws Exception {
+        when(usuarioService.atualizar(any(Long.class), any(UsuarioAtualizacaoDTO.class)))
+                .thenReturn(response());
+
+        mockMvc.perform(put("/api/v1/users/42")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validUpdateRequest()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Maria Silva"))
+                .andExpect(jsonPath("$.endereco.cep").value("01310-100"))
+                .andExpect(jsonPath("$.senha").doesNotExist())
+                .andExpect(jsonPath("$.senha_hash").doesNotExist());
+    }
+
+    @Test
+    void atualizarIgnoraCampoSenhaExtraNoJson() throws Exception {
+        when(usuarioService.atualizar(any(Long.class), any(UsuarioAtualizacaoDTO.class)))
+                .thenReturn(response());
+
+        mockMvc.perform(put("/api/v1/users/42")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validUpdateRequest().replace(
+                                "\"nome\": \"Maria Silva\",",
+                                "\"nome\": \"Maria Silva\",\n  \"senha\": \"outra\","
+                        )))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.senha").doesNotExist());
+    }
+
+    @Test
+    void atualizarComCampoObrigatorioAusenteRetorna400SemChamarServico() throws Exception {
+        String request = validUpdateRequest().replace("\"nome\": \"Maria Silva\",\n", "");
+
+        mockMvc.perform(put("/api/v1/users/42")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isBadRequest());
+
+        verify(usuarioService, never()).atualizar(any(Long.class), any(UsuarioAtualizacaoDTO.class));
+    }
+
+    @Test
+    void atualizarComCampoAcimaDoLimiteRetorna400SemChamarServico() throws Exception {
+        String request = validUpdateRequest().replace(
+                "\"nome\": \"Maria Silva\"",
+                "\"nome\": \"" + "N".repeat(101) + "\""
+        );
+
+        mockMvc.perform(put("/api/v1/users/42")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isBadRequest());
+
+        verify(usuarioService, never()).atualizar(any(Long.class), any(UsuarioAtualizacaoDTO.class));
+    }
+
+    @Test
+    void atualizarUsuarioInexistenteRetorna404ComProblemDetailCompleto() throws Exception {
+        when(usuarioService.atualizar(any(Long.class), any(UsuarioAtualizacaoDTO.class)))
+                .thenThrow(new UsuarioNaoEncontradoException());
+
+        mockMvc.perform(put("/api/v1/users/999")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validUpdateRequest()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.type")
+                        .value("https://api.restaurante.com/erros/usuario-nao-encontrado"))
+                .andExpect(jsonPath("$.title").value("Usuário não encontrado"))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.detail").value("Usuário não encontrado"))
+                .andExpect(jsonPath("$.instance").value("/api/v1/users/999"));
+    }
+
+    @Test
+    void atualizarEmailDuplicadoRetorna409Completo() throws Exception {
+        when(usuarioService.atualizar(any(Long.class), any(UsuarioAtualizacaoDTO.class)))
+                .thenThrow(new EmailJaCadastradoException("E-mail já cadastrado"));
+
+        mockMvc.perform(put("/api/v1/users/42")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validUpdateRequest()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type")
+                        .value("https://api.restaurante.com/erros/email-ja-cadastrado"))
+                .andExpect(jsonPath("$.title").value("E-mail já cadastrado"))
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.detail").value("E-mail já cadastrado"))
+                .andExpect(jsonPath("$.instance").value("/api/v1/users/42"));
+    }
+
+    @Test
+    void atualizarLoginDuplicadoRetorna409Completo() throws Exception {
+        when(usuarioService.atualizar(any(Long.class), any(UsuarioAtualizacaoDTO.class)))
+                .thenThrow(new LoginJaCadastradoException("Login já cadastrado"));
+
+        mockMvc.perform(put("/api/v1/users/42")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validUpdateRequest()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type")
+                        .value("https://api.restaurante.com/erros/login-ja-cadastrado"))
+                .andExpect(jsonPath("$.title").value("Login já cadastrado"))
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.detail").value("Login já cadastrado"))
+                .andExpect(jsonPath("$.instance").value("/api/v1/users/42"));
+    }
+
     private UsuarioResponseDTO response() {
         return new UsuarioResponseDTO(
                 42L,
@@ -205,6 +317,23 @@ class UsuarioControllerTest {
                   "email": "maria@email.com",
                   "login": "maria.silva",
                   "senha": "Senha@123",
+                  "tipo": "CLIENTE",
+                  "endereco": {
+                    "rua": "Av. Paulista",
+                    "numero": "1000",
+                    "cidade": "São Paulo",
+                    "cep": "01310-100"
+                  }
+                }
+                """;
+    }
+
+    private String validUpdateRequest() {
+        return """
+                {
+                  "nome": "Maria Silva",
+                  "email": "maria@email.com",
+                  "login": "maria.silva",
                   "tipo": "CLIENTE",
                   "endereco": {
                     "rua": "Av. Paulista",
