@@ -248,6 +248,36 @@ class UsuarioControllerTest {
     }
 
     @Test
+    void atualizarComNomeMenorQueMinimoRetorna400SemChamarServico() throws Exception {
+        String request = validUpdateRequest().replace(
+                "\"nome\": \"Maria Silva\"",
+                "\"nome\": \"A\""
+        );
+
+        mockMvc.perform(put("/api/v1/users/42")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isBadRequest());
+
+        verify(usuarioService, never()).atualizar(any(Long.class), any(UsuarioAtualizacaoDTO.class));
+    }
+
+    @Test
+    void atualizarComLoginMenorQueMinimoRetorna400SemChamarServico() throws Exception {
+        String request = validUpdateRequest().replace(
+                "\"login\": \"maria.silva\"",
+                "\"login\": \"ab\""
+        );
+
+        mockMvc.perform(put("/api/v1/users/42")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isBadRequest());
+
+        verify(usuarioService, never()).atualizar(any(Long.class), any(UsuarioAtualizacaoDTO.class));
+    }
+
+    @Test
     void atualizarUsuarioInexistenteRetorna404ComProblemDetailCompleto() throws Exception {
         when(usuarioService.atualizar(any(Long.class), any(UsuarioAtualizacaoDTO.class)))
                 .thenThrow(new UsuarioNaoEncontradoException());
