@@ -10,7 +10,7 @@ import jakarta.validation.constraints.Size;
 
 public record UsuarioAtualizacaoDTO(
         @NotBlank(message = "O nome é obrigatório")
-        @Size(max = 100, message = "O nome deve ter no máximo 100 caracteres")
+        @Size(min = 3, max = 100, message = "O nome deve ter entre 3 e 100 caracteres")
         String nome,
 
         @NotBlank(message = "O e-mail é obrigatório")
@@ -20,7 +20,7 @@ public record UsuarioAtualizacaoDTO(
 
         @NotBlank(message = "O login é obrigatório")
         @Pattern(regexp = "^\\S+$", message = "O login não pode conter espaços em branco")
-        @Size(max = 50, message = "O login deve ter no máximo 50 caracteres")
+        @Size(min = 3, max = 50, message = "O login deve ter entre 3 e 50 caracteres")
         String login,
 
         @NotNull(message = "O tipo de usuário é obrigatório (CLIENTE ou DONO_RESTAURANTE)")
