@@ -2,7 +2,11 @@ package br.com.fiap.restaurante_api.service;
 
 import br.com.fiap.restaurante_api.domain.Endereco;
 import br.com.fiap.restaurante_api.domain.Usuario;
-import br.com.fiap.restaurante_api.dto.*;
+import br.com.fiap.restaurante_api.dto.EnderecoDTO;
+import br.com.fiap.restaurante_api.dto.TrocaSenhaRequestDTO;
+import br.com.fiap.restaurante_api.dto.UsuarioAtualizacaoDTO;
+import br.com.fiap.restaurante_api.dto.UsuarioRequestDTO;
+import br.com.fiap.restaurante_api.dto.UsuarioResponseDTO;
 import br.com.fiap.restaurante_api.exception.CredenciaisInvalidasException;
 import br.com.fiap.restaurante_api.exception.EmailJaCadastradoException;
 import br.com.fiap.restaurante_api.exception.LoginJaCadastradoException;
@@ -12,7 +16,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 
@@ -32,11 +35,10 @@ public class UsuarioService {
         Usuario usuario = buscarEntidadePorId(id);
 
         if (!passwordEncoder.matches(dto.senhaAtual(), usuario.getSenha())) {
-            throw new CredenciaisInvalidasException("Senha atual inválida");
+            throw new CredenciaisInvalidasException("Senha atual incorreta");
         }
 
         usuario.setSenha(passwordEncoder.encode(dto.novaSenha()));
-        usuario.setDataUltimaAlteracao(LocalDateTime.now());
         usuarioRepository.saveAndFlush(usuario);
     }
 

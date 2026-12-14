@@ -19,7 +19,11 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import br.com.fiap.restaurante_api.dto.TrocaSenhaRequestDTO;
+import br.com.fiap.restaurante_api.exception.CredenciaisInvalidasException;
 
+import static org.mockito.Mockito.doThrow;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -326,6 +330,113 @@ class UsuarioControllerTest {
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.detail").value("Login já cadastrado"))
                 .andExpect(jsonPath("$.instance").value("/api/v1/users/42"));
+    }
+
+    @Test
+    void alterarSenhaRetorna204SemCorpo() throws Exception {
+        doNothing().when(usuarioService).alterarSenha(any(Long.class), any(TrocaSenhaRequestDTO.class));
+
+        mockMvc.perform(patch("/api/v1/users/42/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "senhaAtual": "SenhaAtual@123",
+                                  "novaSenha": "NovaSenha@123"
+                                }
+                                """))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        verify(usuarioService).alterarSenha(any(Long.class), any(TrocaSenhaRequestDTO.class));
+    }
+
+    @Test
+    void alterarSenhaComNovaSenhaMenorQueMinimoRetorna400SemChamarServico() throws Exception {
+        mockMvc.perform(patch("/api/v1/users/42/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "senhaAtual": "SenhaAtual@123",
+                                  "novaSenha": "1234567"
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verify(usuarioService, never()).alterarSenha(any(Long.class), any(TrocaSenhaRequestDTO.class));
+    }
+
+    @Test
+    void alterarSenhaComNovaSenhaMaiorQueMaximoRetorna400SemChamarServico() throws Exception {
+        mockMvc.perform(patch("/api/v1/users/42/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "senhaAtual": "SenhaAtual@123",
+                                  "novaSenha": "%s"
+                                }
+                                """.formatted("S".repeat(61))))
+                .andExpect(status().isBadRequest());
+
+        verify(usuarioService, never()).alterarSenha(any(Long.class), any(TrocaSenhaRequestDTO.class));
+    }
+
+    @Test
+    void alterarSenhaComCamposEmBrancoRetorna400SemChamarServico() throws Exception {
+        mockMvc.perform(patch("/api/v1/users/42/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "senhaAtual": "   ",
+                                  "novaSenha": "   "
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verify(usuarioService, never()).alterarSenha(any(Long.class), any(TrocaSenhaRequestDTO.class));
+    }
+
+    @Test
+    void alterarSenhaComSenhaAtualIncorretaRetorna401ComProblemDetailCompleto() throws Exception {
+        doThrow(new CredenciaisInvalidasException("Senha atual incorreta"))
+                .when(usuarioService).alterarSenha(any(Long.class), any(TrocaSenhaRequestDTO.class));
+
+        mockMvc.perform(patch("/api/v1/users/42/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "senhaAtual": "SenhaErrada@123",
+                                  "novaSenha": "NovaSenha@123"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.type")
+                        .value("https://api.restaurante.com/erros/credenciais-invalidas"))
+                .andExpect(jsonPath("$.title").value("Credenciais inválidas"))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.detail").value("Senha atual incorreta"))
+                .andExpect(jsonPath("$.instance").value("/api/v1/users/42/password"));
+    }
+
+    @Test
+    void alterarSenhaDeUsuarioInexistenteRetorna404ComProblemDetailCompleto() throws Exception {
+        doThrow(new UsuarioNaoEncontradoException())
+                .when(usuarioService).alterarSenha(any(Long.class), any(TrocaSenhaRequestDTO.class));
+
+        mockMvc.perform(patch("/api/v1/users/999/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "senhaAtual": "SenhaAtual@123",
+                                  "novaSenha": "NovaSenha@123"
+                                }
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.type")
+                        .value("https://api.restaurante.com/erros/usuario-nao-encontrado"))
+                .andExpect(jsonPath("$.title").value("Usuário não encontrado"))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.detail").value("Usuário não encontrado"))
+                .andExpect(jsonPath("$.instance").value("/api/v1/users/999/password"));
     }
 
     private UsuarioResponseDTO response() {
