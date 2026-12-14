@@ -12,12 +12,105 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import tools.jackson.databind.exc.InvalidFormatException;
 
+import java.util.Arrays;
+import java.util.Map;
 import java.net.URI;
 import java.util.Locale;
 
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ProblemDetail> handleMethodArgumentNotValid(
+            MethodArgumentNotValidException exception,
+            HttpServletRequest request
+    ) {
+        var errors = exception.getBindingResult()
+                .getFieldErrors()
+                .stream()
+                .map(error -> Map.of(
+                        "campo", error.getField(),
+                        "mensagem", error.getDefaultMessage() != null
+                                ? error.getDefaultMessage()
+                                : "Valor inválido"
+                ))
+                .toList();
+
+        ProblemDetail problem = buildProblem(
+                HttpStatus.BAD_REQUEST,
+                "https://api.restaurante.com/erros/dados-invalidos",
+                "Dados inválidos",
+                "Um ou mais campos estão inválidos",
+                request
+        );
+        problem.setProperty("errors", errors);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problem);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ProblemDetail> handleHttpMessageNotReadable(
+            HttpMessageNotReadableException exception,
+            HttpServletRequest request
+    ) {
+        String detail = "Corpo da requisição inválido ou JSON malformado";
+
+        if (exception.getCause() instanceof InvalidFormatException invalidFormat
+                && invalidFormat.getTargetType() != null
+                && invalidFormat.getTargetType().isEnum()) {
+            String valoresAceitos = Arrays.toString(invalidFormat.getTargetType().getEnumConstants());
+            detail = "Valor inválido '%s'. Valores aceitos: %s"
+                    .formatted(invalidFormat.getValue(), valoresAceitos);
+        }
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(buildProblem(
+                HttpStatus.BAD_REQUEST,
+                "https://api.restaurante.com/erros/dados-invalidos",
+                "Dados inválidos",
+                detail,
+                request
+        ));
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ProblemDetail> handleUnexpectedException(
+            Exception exception,
+            HttpServletRequest request
+    ) {
+        log.error("Erro inesperado ao processar {} {}", request.getMethod(), request.getRequestURI(), exception);
+
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(buildProblem(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "https://api.restaurante.com/erros/erro-interno",
+                "Erro interno",
+                "Ocorreu um erro interno inesperado",
+                request
+        ));
+    }
+
+    private ProblemDetail buildProblem(
+            HttpStatus status,
+            String type,
+            String title,
+            String detail,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setType(URI.create(type));
+        problem.setTitle(title);
+        problem.setInstance(URI.create(request.getRequestURI()));
+        return problem;
+    }
 
     @ExceptionHandler(EmailJaCadastradoException.class)
     public ResponseEntity<ProblemDetail> handleEmailJaCadastrado(
