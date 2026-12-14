@@ -1,5 +1,6 @@
 package br.com.fiap.restaurante_api.controller;
 
+import br.com.fiap.restaurante_api.dto.TrocaSenhaRequestDTO;
 import br.com.fiap.restaurante_api.dto.UsuarioRequestDTO;
 import br.com.fiap.restaurante_api.dto.UsuarioAtualizacaoDTO;
 import br.com.fiap.restaurante_api.dto.UsuarioResponseDTO;
@@ -8,14 +9,15 @@ import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -78,5 +80,15 @@ public class UsuarioController implements UsuarioApiDoc {
                 .buildAndExpand(response.id())
                 .toUri();
         return ResponseEntity.created(location).body(response);
+    }
+
+    @PatchMapping("/{id}/password")
+    public ResponseEntity<Void> alterarSenha(
+            @PathVariable Long id,
+            @Valid @RequestBody TrocaSenhaRequestDTO dto
+    ) {
+        logger.info("PATCH /api/v1/users/{}/password", id);
+        usuarioService.alterarSenha(id, dto);
+        return ResponseEntity.noContent().build();
     }
 }

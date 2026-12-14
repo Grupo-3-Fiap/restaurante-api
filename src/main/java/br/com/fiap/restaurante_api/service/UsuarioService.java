@@ -3,9 +3,11 @@ package br.com.fiap.restaurante_api.service;
 import br.com.fiap.restaurante_api.domain.Endereco;
 import br.com.fiap.restaurante_api.domain.Usuario;
 import br.com.fiap.restaurante_api.dto.EnderecoDTO;
+import br.com.fiap.restaurante_api.dto.TrocaSenhaRequestDTO;
 import br.com.fiap.restaurante_api.dto.UsuarioAtualizacaoDTO;
 import br.com.fiap.restaurante_api.dto.UsuarioRequestDTO;
 import br.com.fiap.restaurante_api.dto.UsuarioResponseDTO;
+import br.com.fiap.restaurante_api.exception.CredenciaisInvalidasException;
 import br.com.fiap.restaurante_api.exception.EmailJaCadastradoException;
 import br.com.fiap.restaurante_api.exception.LoginJaCadastradoException;
 import br.com.fiap.restaurante_api.exception.UsuarioNaoEncontradoException;
@@ -26,6 +28,18 @@ public class UsuarioService {
     public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
+    }
+
+    @Transactional
+    public void alterarSenha(Long id, TrocaSenhaRequestDTO dto) {
+        Usuario usuario = buscarEntidadePorId(id);
+
+        if (!passwordEncoder.matches(dto.senhaAtual(), usuario.getSenha())) {
+            throw new CredenciaisInvalidasException("Senha atual incorreta");
+        }
+
+        usuario.setSenha(passwordEncoder.encode(dto.novaSenha()));
+        usuarioRepository.saveAndFlush(usuario);
     }
 
     @Transactional

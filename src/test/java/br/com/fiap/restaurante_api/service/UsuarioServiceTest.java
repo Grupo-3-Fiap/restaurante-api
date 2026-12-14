@@ -1,5 +1,7 @@
 package br.com.fiap.restaurante_api.service;
 
+import br.com.fiap.restaurante_api.dto.TrocaSenhaRequestDTO;
+import br.com.fiap.restaurante_api.exception.CredenciaisInvalidasException;
 import br.com.fiap.restaurante_api.domain.Usuario;
 import br.com.fiap.restaurante_api.domain.TipoUsuario;
 import br.com.fiap.restaurante_api.dto.EnderecoDTO;
@@ -319,6 +321,57 @@ class UsuarioServiceTest {
 
         verify(usuarioRepository, never()).existsByEmailAndIdNot(any(), any());
         verify(usuarioRepository, never()).existsByLoginAndIdNot(any(), any());
+        verify(usuarioRepository, never()).saveAndFlush(any(Usuario.class));
+    }
+
+    @Test
+    void alterarSenhaComDadosValidosCodificaNovaSenhaESalva() {
+        Usuario existente = usuarioPersistido(10L, "01310100");
+        existente.setSenha("$2a$hash-antigo");
+        when(usuarioRepository.findById(10L)).thenReturn(Optional.of(existente));
+        when(passwordEncoder.matches("SenhaAtual@123", "$2a$hash-antigo")).thenReturn(true);
+        when(passwordEncoder.encode("NovaSenha@123")).thenReturn("$2a$hash-novo");
+
+        usuarioService.alterarSenha(10L, new TrocaSenhaRequestDTO("SenhaAtual@123", "NovaSenha@123"));
+
+        assertThat(existente.getSenha()).isEqualTo("$2a$hash-novo");
+        verify(passwordEncoder).matches("SenhaAtual@123", "$2a$hash-antigo");
+        verify(passwordEncoder).encode("NovaSenha@123");
+        verify(usuarioRepository).saveAndFlush(existente);
+    }
+
+    @Test
+    void alterarSenhaComSenhaAtualIncorretaLancaCredenciaisInvalidasSemPersistir() {
+        Usuario existente = usuarioPersistido(10L, "01310100");
+        existente.setSenha("$2a$hash-antigo");
+        when(usuarioRepository.findById(10L)).thenReturn(Optional.of(existente));
+        when(passwordEncoder.matches("SenhaErrada@123", "$2a$hash-antigo")).thenReturn(false);
+
+        assertThatThrownBy(() -> usuarioService.alterarSenha(
+                10L,
+                new TrocaSenhaRequestDTO("SenhaErrada@123", "NovaSenha@123")
+        ))
+                .isInstanceOf(CredenciaisInvalidasException.class)
+                .hasMessage("Senha atual incorreta");
+
+        assertThat(existente.getSenha()).isEqualTo("$2a$hash-antigo");
+        verify(passwordEncoder, never()).encode(any());
+        verify(usuarioRepository, never()).saveAndFlush(any(Usuario.class));
+    }
+
+    @Test
+    void alterarSenhaDeUsuarioInexistenteLancaUsuarioNaoEncontradoSemPersistir() {
+        when(usuarioRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> usuarioService.alterarSenha(
+                999L,
+                new TrocaSenhaRequestDTO("SenhaAtual@123", "NovaSenha@123")
+        ))
+                .isInstanceOf(UsuarioNaoEncontradoException.class)
+                .hasMessage("Usuário não encontrado");
+
+        verify(passwordEncoder, never()).matches(any(), any());
+        verify(passwordEncoder, never()).encode(any());
         verify(usuarioRepository, never()).saveAndFlush(any(Usuario.class));
     }
 
