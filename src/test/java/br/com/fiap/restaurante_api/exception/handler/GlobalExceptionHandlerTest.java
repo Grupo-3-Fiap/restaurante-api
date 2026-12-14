@@ -1,5 +1,6 @@
 package br.com.fiap.restaurante_api.exception.handler;
 
+import br.com.fiap.restaurante_api.exception.CredenciaisInvalidasException;
 import br.com.fiap.restaurante_api.exception.EmailJaCadastradoException;
 import br.com.fiap.restaurante_api.exception.LoginJaCadastradoException;
 import br.com.fiap.restaurante_api.exception.UsuarioNaoEncontradoException;
@@ -67,6 +68,27 @@ class GlobalExceptionHandlerTest {
         assertThat(problem.getStatus()).isEqualTo(HttpStatus.NOT_FOUND.value());
         assertThat(problem.getDetail()).isEqualTo("Usuário não encontrado");
         assertThat(problem.getInstance().toString()).isEqualTo("/api/v1/users");
+    }
+
+    @Test
+    void mapeiaCredenciaisInvalidasParaProblemDetail401() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRequestURI("/api/v1/auth/login");
+
+        var response = handler.handleCredenciaisInvalidas(
+                new CredenciaisInvalidasException("Login ou senha inválidos"),
+                request
+        );
+        ProblemDetail problem = response.getBody();
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(problem).isNotNull();
+        assertThat(problem.getType().toString())
+                .isEqualTo("https://api.restaurante.com/erros/credenciais-invalidas");
+        assertThat(problem.getTitle()).isEqualTo("Credenciais inválidas");
+        assertThat(problem.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED.value());
+        assertThat(problem.getDetail()).isEqualTo("Login ou senha inválidos");
+        assertThat(problem.getInstance().toString()).isEqualTo("/api/v1/auth/login");
     }
 
     @Test
