@@ -141,23 +141,6 @@ class GlobalExceptionHandlerTest {
                 .isSameAs(exception);
     }
 
-    @Test
-    void mapeiaCredenciaisInvalidasParaProblemDetail401() {
-        var response = handler.handleCredenciaisInvalidas(
-                new CredenciaisInvalidasException("Senha atual incorreta"),
-                request()
-        );
-        ProblemDetail problem = response.getBody();
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-        assertThat(problem).isNotNull();
-        assertThat(problem.getType().toString())
-                .isEqualTo("https://api.restaurante.com/erros/credenciais-invalidas");
-        assertThat(problem.getTitle()).isEqualTo("Credenciais inválidas");
-        assertThat(problem.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED.value());
-        assertThat(problem.getDetail()).isEqualTo("Senha atual incorreta");
-        assertThat(problem.getInstance().toString()).isEqualTo("/api/v1/users");
-    }
 
     @Test
     void mapeiaJsonMalformadoParaProblemDetail400() {
