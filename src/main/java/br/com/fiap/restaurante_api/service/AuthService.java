@@ -8,6 +8,7 @@ import br.com.fiap.restaurante_api.exception.CredenciaisInvalidasException;
 import br.com.fiap.restaurante_api.repository.UsuarioRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuthService {
@@ -19,6 +20,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
     }
 
+    @Transactional(readOnly = true)
     public LoginResponseDTO autenticar(LoginRequestDTO dto) {
         String loginNormalizado = dto.login().trim();
         Usuario usuario = usuarioRepository.findByLogin(loginNormalizado)
