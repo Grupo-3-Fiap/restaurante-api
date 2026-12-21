@@ -19,6 +19,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import tools.jackson.databind.exc.InvalidFormatException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.Arrays;
 import java.util.Map;
@@ -77,6 +80,54 @@ public class GlobalExceptionHandler {
                 HttpStatus.BAD_REQUEST,
                 "https://api.restaurante.com/erros/dados-invalidos",
                 "Dados inválidos",
+                detail,
+                request
+        ));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ProblemDetail> handleMethodArgumentTypeMismatch(
+            MethodArgumentTypeMismatchException exception,
+            HttpServletRequest request
+    ) {
+        String detail = "Parâmetro '%s' com valor inválido '%s'"
+                .formatted(exception.getName(), exception.getValue());
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(buildProblem(
+                HttpStatus.BAD_REQUEST,
+                "https://api.restaurante.com/erros/dados-invalidos",
+                "Dados inválidos",
+                detail,
+                request
+        ));
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ProblemDetail> handleNoResourceFound(
+            NoResourceFoundException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(buildProblem(
+                HttpStatus.NOT_FOUND,
+                "https://api.restaurante.com/erros/recurso-nao-encontrado",
+                "Recurso não encontrado",
+                "A rota solicitada não foi encontrada",
+                request
+        ));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ProblemDetail> handleMethodNotSupported(
+            HttpRequestMethodNotSupportedException exception,
+            HttpServletRequest request
+    ) {
+        String detail = "Método HTTP '%s' não suportado para este recurso"
+                .formatted(exception.getMethod());
+
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(buildProblem(
+                HttpStatus.METHOD_NOT_ALLOWED,
+                "https://api.restaurante.com/erros/metodo-nao-permitido",
+                "Método não permitido",
                 detail,
                 request
         ));
@@ -141,14 +192,13 @@ public class GlobalExceptionHandler {
             UsuarioNaoEncontradoException exception,
             HttpServletRequest request
     ) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(buildProblem(
                 HttpStatus.NOT_FOUND,
-                exception.getMessage()
-        );
-        problem.setType(URI.create("https://api.restaurante.com/erros/usuario-nao-encontrado"));
-        problem.setTitle("Usuário não encontrado");
-        problem.setInstance(URI.create(request.getRequestURI()));
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
+                "https://api.restaurante.com/erros/usuario-nao-encontrado",
+                "Usuário não encontrado",
+                exception.getMessage(),
+                request
+        ));
     }
 
     @ExceptionHandler(CredenciaisInvalidasException.class)
@@ -156,15 +206,13 @@ public class GlobalExceptionHandler {
             CredenciaisInvalidasException exception,
             HttpServletRequest request
     ) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(buildProblem(
                 HttpStatus.UNAUTHORIZED,
-                exception.getMessage()
-        );
-        problem.setType(URI.create("https://api.restaurante.com/erros/credenciais-invalidas"));
-        problem.setTitle("Credenciais inválidas");
-        problem.setInstance(URI.create(request.getRequestURI()));
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(problem);
-
+                "https://api.restaurante.com/erros/credenciais-invalidas",
+                "Credenciais inválidas",
+                exception.getMessage(),
+                request
+        ));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
@@ -187,7 +235,7 @@ public class GlobalExceptionHandler {
                     request
             );
         }
-        throw exception;
+        return handleUnexpectedException(exception, request);
     }
 
     private ResponseEntity<ProblemDetail> conflict(
@@ -195,11 +243,13 @@ public class GlobalExceptionHandler {
             String type,
             HttpServletRequest request
     ) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, detail);
-        problem.setType(URI.create(type));
-        problem.setTitle(detail);
-        problem.setInstance(URI.create(request.getRequestURI()));
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(buildProblem(
+                HttpStatus.CONFLICT,
+                type,
+                detail,
+                detail,
+                request
+        ));
     }
 
     private boolean isConstraint(String constraintName, String expectedName) {

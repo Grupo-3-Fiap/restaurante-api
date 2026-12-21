@@ -510,6 +510,36 @@ class UsuarioControllerTest {
                 .andExpect(jsonPath("$.trace").doesNotExist());
     }
 
+    @Test
+    void buscarPorIdComTipoInvalidoRetorna400ProblemDetail() throws Exception {
+        mockMvc.perform(get("/api/v1/users/abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("https://api.restaurante.com/erros/dados-invalidos"))
+                .andExpect(jsonPath("$.title").value("Dados inválidos"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.instance").value("/api/v1/users/abc"));
+    }
+
+    @Test
+    void rotaInexistenteRetorna404ProblemDetail() throws Exception {
+        mockMvc.perform(get("/api/v1/nao-existe"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.type").value("https://api.restaurante.com/erros/recurso-nao-encontrado"))
+                .andExpect(jsonPath("$.title").value("Recurso não encontrado"))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.instance").value("/api/v1/nao-existe"));
+    }
+
+    @Test
+    void metodoNaoSuportadoRetorna405ProblemDetail() throws Exception {
+        mockMvc.perform(delete("/api/v1/users"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.type").value("https://api.restaurante.com/erros/metodo-nao-permitido"))
+                .andExpect(jsonPath("$.title").value("Método não permitido"))
+                .andExpect(jsonPath("$.status").value(405))
+                .andExpect(jsonPath("$.instance").value("/api/v1/users"));
+    }
+
     private UsuarioResponseDTO response() {
         return new UsuarioResponseDTO(
                 42L,

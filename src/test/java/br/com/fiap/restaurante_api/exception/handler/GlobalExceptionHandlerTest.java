@@ -12,7 +12,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.mock.web.MockHttpServletRequest;
-import br.com.fiap.restaurante_api.exception.CredenciaisInvalidasException;
 import org.springframework.http.HttpInputMessage;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 
@@ -130,15 +129,20 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void naoMascaraUmaViolacaoDeOutraConstraint() {
-        var causa = new ConstraintViolationException(
-                "other constraint",
-                new SQLException("invalid"),
-                "ck_usuario_tipo"
-        );
-        var exception = new DataIntegrityViolationException("constraint violation", causa);
+        var constraint = new ConstraintViolationException("erro de constraint", null, "uk_outra_constraint");
+        var exception = new DataIntegrityViolationException("erro", constraint);
 
-        assertThatThrownBy(() -> handler.handleDataIntegrityViolation(exception, request()))
-                .isSameAs(exception);
+        var response = handler.handleDataIntegrityViolation(exception, request());
+        ProblemDetail problem = response.getBody();
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+        assertThat(problem).isNotNull();
+        assertThat(problem.getType().toString())
+                .isEqualTo("https://api.restaurante.com/erros/erro-interno");
+        assertThat(problem.getTitle()).isEqualTo("Erro interno");
+        assertThat(problem.getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value());
+        assertThat(problem.getDetail()).isEqualTo("Ocorreu um erro interno inesperado");
+        assertThat(problem.getInstance().toString()).isEqualTo("/api/v1/users");
     }
 
 
