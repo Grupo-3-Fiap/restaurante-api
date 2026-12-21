@@ -439,6 +439,107 @@ class UsuarioControllerTest {
                 .andExpect(jsonPath("$.instance").value("/api/v1/users/999/password"));
     }
 
+    @Test
+    void cadastrarComCamposInvalidosRetorna400ComListaErrors() throws Exception {
+        mockMvc.perform(post("/api/v1/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "   ",
+                                  "email": "email-invalido",
+                                  "login": "maria.silva",
+                                  "senha": "Senha@123",
+                                  "tipo": "CLIENTE",
+                                  "endereco": {
+                                    "rua": "Av. Paulista",
+                                    "numero": "1000",
+                                    "cidade": "São Paulo",
+                                    "cep": "01310100"
+                                  }
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("https://api.restaurante.com/erros/dados-invalidos"))
+                .andExpect(jsonPath("$.title").value("Dados inválidos"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.instance").value("/api/v1/users"))
+                .andExpect(jsonPath("$.errors.length()").value(2))
+                .andExpect(jsonPath("$.errors[*].campo", org.hamcrest.Matchers.containsInAnyOrder("nome", "email")));
+    }
+
+    @Test
+    void cadastrarComTipoEnumInvalidoRetorna400ProblemDetailCompleto() throws Exception {
+        mockMvc.perform(post("/api/v1/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validRequest().replace("\"CLIENTE\"", "\"ADMIN\"")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("https://api.restaurante.com/erros/dados-invalidos"))
+                .andExpect(jsonPath("$.title").value("Dados inválidos"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("ADMIN")))
+                .andExpect(jsonPath("$.instance").value("/api/v1/users"));
+    }
+
+    @Test
+    void cadastrarComJsonMalformadoRetorna400ProblemDetailCompleto() throws Exception {
+        mockMvc.perform(post("/api/v1/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Maria Silva",
+                                  "email": "maria@email.com"
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("https://api.restaurante.com/erros/dados-invalidos"))
+                .andExpect(jsonPath("$.title").value("Dados inválidos"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.instance").value("/api/v1/users"));
+    }
+
+    @Test
+    void erroInesperadoRetorna500SemVazarStacktrace() throws Exception {
+        when(usuarioService.buscarPorId(10L)).thenThrow(new RuntimeException("Falha interna no pool JDBC"));
+
+        mockMvc.perform(get("/api/v1/users/10"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.type").value("https://api.restaurante.com/erros/erro-interno"))
+                .andExpect(jsonPath("$.title").value("Erro interno"))
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.detail").value("Ocorreu um erro interno inesperado"))
+                .andExpect(jsonPath("$.instance").value("/api/v1/users/10"))
+                .andExpect(jsonPath("$.trace").doesNotExist());
+    }
+
+    @Test
+    void buscarPorIdComTipoInvalidoRetorna400ProblemDetail() throws Exception {
+        mockMvc.perform(get("/api/v1/users/abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("https://api.restaurante.com/erros/dados-invalidos"))
+                .andExpect(jsonPath("$.title").value("Dados inválidos"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.instance").value("/api/v1/users/abc"));
+    }
+
+    @Test
+    void rotaInexistenteRetorna404ProblemDetail() throws Exception {
+        mockMvc.perform(get("/api/v1/nao-existe"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.type").value("https://api.restaurante.com/erros/recurso-nao-encontrado"))
+                .andExpect(jsonPath("$.title").value("Recurso não encontrado"))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.instance").value("/api/v1/nao-existe"));
+    }
+
+    @Test
+    void metodoNaoSuportadoRetorna405ProblemDetail() throws Exception {
+        mockMvc.perform(delete("/api/v1/users"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.type").value("https://api.restaurante.com/erros/metodo-nao-permitido"))
+                .andExpect(jsonPath("$.title").value("Método não permitido"))
+                .andExpect(jsonPath("$.status").value(405))
+                .andExpect(jsonPath("$.instance").value("/api/v1/users"));
+    }
+
     private UsuarioResponseDTO response() {
         return new UsuarioResponseDTO(
                 42L,
