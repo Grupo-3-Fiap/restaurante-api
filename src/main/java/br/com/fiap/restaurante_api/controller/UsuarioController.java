@@ -82,6 +82,7 @@ public class UsuarioController implements UsuarioApiDoc {
         return ResponseEntity.created(location).body(response);
     }
 
+    @Override
     @PatchMapping("/{id}/password")
     public ResponseEntity<Void> alterarSenha(
             @PathVariable Long id,
