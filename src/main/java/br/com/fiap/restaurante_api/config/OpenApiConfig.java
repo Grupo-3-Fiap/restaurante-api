@@ -21,7 +21,7 @@ public class OpenApiConfig {
                         .title("Restaurante API — Tech Challenge Fase 1")
                         .version("v1")
                         .description(
-                                "API REST versionada (/api/v1) para gestão de usuários "
+                                "API REST versionada (/api/v1) para gestão e autenticação de usuários "
                                         + "(Donos de Restaurante e Clientes), desenvolvida pelo Grupo 3 — FIAP."))
                 .servers(List.of(
                         new Server()
@@ -31,6 +31,10 @@ public class OpenApiConfig {
                         new Tag()
                                 .name("Usuários")
                                 .description(
-                                        "Operações de cadastro, consulta, atualização e exclusão de usuários")));
+                                        "Operações de cadastro, consulta, atualização, troca de senha e exclusão de usuários"),
+                        new Tag()
+                                .name("Autenticação")
+                                .description(
+                                        "Operações de validação de credenciais e autenticação de usuários")));
     }
 }
